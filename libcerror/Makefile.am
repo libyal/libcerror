@@ -8,8 +8,8 @@ lib_LTLIBRARIES = libcerror.la
 libcerror_la_SOURCES = \
 	libcerror.c \
 	libcerror_definitions.h \
-	libcerror_extern.h \
 	libcerror_error.c libcerror_error.h \
+	libcerror_extern.h \
 	libcerror_support.c libcerror_support.h \
 	libcerror_system.c libcerror_system.h \
 	libcerror_types.h \
@@ -18,9 +18,9 @@ libcerror_la_SOURCES = \
 libcerror_la_LDFLAGS = -no-undefined -version-info 1:0:0
 
 EXTRA_DIST = \
-	libcerror_definitions.h.in \
 	libcerror.rc \
-	libcerror.rc.in
+	libcerror.rc.in \
+	libcerror_definitions.h.in
 
 DISTCLEANFILES = \
 	libcerror_definitions.h \

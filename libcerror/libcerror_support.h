@@ -37,7 +37,7 @@ LIBCERROR_EXTERN \
 const char *libcerror_get_version(
              void );
 
-#endif /* !defined( HAVE_LOCAL_LIBCERROR ) */
+#endif
 
 #if defined( __cplusplus )
 }

@@ -26,20 +26,20 @@
 #include <types.h>
 #include <wide_string.h>
 
-#if defined( HAVE_STDLIB_H ) || defined( WINAPI )
-#include <stdlib.h>
-#endif
-
-#if defined( HAVE_STRING_H ) || defined( WINAPI )
-#include <string.h>
-#endif
-
 #if defined( HAVE_STDARG_H ) || defined( WINAPI )
 #include <stdarg.h>
 #elif defined( HAVE_VARARGS_H )
 #include <varargs.h>
 #else
 #error Missing headers stdarg.h and varargs.h
+#endif
+
+#if defined( HAVE_STDLIB_H ) || defined( WINAPI )
+#include <stdlib.h>
+#endif
+
+#if defined( HAVE_STRING_H ) || defined( WINAPI )
+#include <string.h>
 #endif
 
 #include "libcerror_definitions.h"
@@ -245,27 +245,60 @@ int libcerror_system_copy_string_from_error_number(
      size_t string_size,
      uint32_t error_number )
 {
+#if defined( STRERROR_R_CHAR_P )
+	char *error_string   = NULL;
+#endif
 	size_t string_length = 0;
 
 	if( string == NULL )
 	{
 		return( -1 );
 	}
-	if( string_size > (size_t) INT_MAX )
+	if( ( string_size == 0 )
+	 || ( string_size > (size_t) INT_MAX ) )
 	{
 		return( -1 );
 	}
 #if defined( STRERROR_R_CHAR_P )
-	if( strerror_r(
-	     (int) error_number,
-	     string,
-	     string_size ) == NULL )
+	error_string = strerror_r(
+	                (int) error_number,
+	                string,
+	                string_size );
+
+	if( error_string == NULL )
+	{
+		return( -1 );
+	}
+	if( error_string != string )
+	{
+		string_length = system_string_length(
+		                 error_string );
+
+		if( string_length >= string_size )
+		{
+			return( -1 );
+		}
+		if( system_string_copy(
+		     string,
+		     error_string,
+		     string_length ) == NULL )
+		{
+			return( -1 );
+		}
+		string[ string_length ] = (system_character_t) 0;
+	}
+	else
+	{
+		string[ string_size - 1 ] = (system_character_t) 0;
+
+		string_length = system_string_length(
+		                 string );
+	}
 #else
 	if( strerror_r(
 	     (int) error_number,
 	     string,
 	     string_size ) != 0 )
-#endif
 	{
 		return( -1 );
 	}
@@ -273,6 +306,7 @@ int libcerror_system_copy_string_from_error_number(
 
 	string_length = system_string_length(
 	                 string );
+#endif /* defined( STRERROR_R_CHAR_P ) */
 
 	return( (int) string_length );
 }
@@ -303,7 +337,8 @@ int libcerror_system_copy_string_from_error_number(
 	{
 		return( -1 );
 	}
-	if( string_size > (size_t) INT_MAX )
+	if( ( string_size == 0 )
+	 || ( string_size > (size_t) INT_MAX ) )
 	{
 		return( -1 );
 	}
@@ -322,6 +357,10 @@ int libcerror_system_copy_string_from_error_number(
 	static_error_string_length = system_string_length(
 	                              static_error_string );
 
+	if( static_error_string_length >= string_size )
+	{
+		return( -1 );
+	}
 	if( system_string_copy(
 	     string,
 	     static_error_string,
@@ -336,25 +375,25 @@ int libcerror_system_copy_string_from_error_number(
 
 #else
 #error Missing error to string system function
-#endif
+#endif /* defined( WINAPI ) */
 
 #if defined( HAVE_STDARG_H ) || defined( WINAPI )
 #define VARARGS( function, error, error_domain, error_code, system_error_code, type, argument ) \
-        function( error, error_domain, error_code, system_error_code, type argument, ... )
+	function( error, error_domain, error_code, system_error_code, type argument, ... )
 #define VASTART( argument_list, type, name ) \
-        va_start( argument_list, name )
+	va_start( argument_list, name )
 #define VAEND( argument_list ) \
-        va_end( argument_list )
+	va_end( argument_list )
 
 #elif defined( HAVE_VARARGS_H )
 #define VARARGS( function, error, error_domain, error_code, system_error_code, type, argument ) \
-        function( error, error_domain, error_code, system_error_code, va_alist ) va_dcl
+	function( error, error_domain, error_code, system_error_code, va_alist ) va_dcl
 #define VASTART( argument_list, type, name ) \
-        { type name; va_start( argument_list ); name = va_arg( argument_list, type )
+	{ type name; va_start( argument_list ); name = va_arg( argument_list, type )
 #define VAEND( argument_list ) \
-        va_end( argument_list ); }
+	va_end( argument_list ); }
 
-#endif
+#endif /* defined( HAVE_STDARG_H ) || defined( WINAPI ) */
 
 /* Sets an error and adds a system specific error string if possible
  * Creates the error if necessary
@@ -406,7 +445,8 @@ void VARARGS(
 	}
 #else
 	system_format_string = (system_character_t *) format_string;
-#endif
+#endif /* defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
 	if( *error == NULL )
 	{
 		if( libcerror_error_initialize(
@@ -496,7 +536,8 @@ void VARARGS(
 
 	if( message_size < LIBCERROR_MESSAGE_MAXIMUM_SIZE )
 	{
-/* TODO move to separate helper function */
+		/* TODO move to separate helper function
+		 */
 		if( error_string != NULL )
 		{
 			string_index = error_string_size - 1;
@@ -525,9 +566,9 @@ void VARARGS(
 					string_index      += 13;
 
 					print_count = libcerror_system_copy_string_from_error_number(
-						       &( error_string[ string_index ] ),
-						       512,
-						       system_error_code );
+					               &( error_string[ string_index ] ),
+					               512,
+					               system_error_code );
 
 					if( print_count != -1 )
 					{

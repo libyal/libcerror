@@ -15,9 +15,9 @@ DPKG_FILES = \
 	dpkg/compat \
 	dpkg/control \
 	dpkg/copyright \
-	dpkg/rules \
 	dpkg/libcerror-dev.install \
 	dpkg/libcerror.install \
+	dpkg/rules \
 	dpkg/source/format
 
 GETTEXT_FILES = \

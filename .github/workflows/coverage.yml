@@ -82,6 +82,14 @@ jobs:
           compiler: 'gcc'
           configure_options: '--enable-code-coverage CPPFLAGS=-DHAVE_MEMORY_TESTS=1'
           codecov_name: 'ubuntu-26.04-gcc-no-optimization'
+        - os: ubuntu-26.04
+          compiler: 'gcc'
+          configure_options: '--enable-code-coverage CPPFLAGS="-D_GNU_SOURCE -DHAVE_MEMORY_TESTS=1"'
+          codecov_name: 'ubuntu-26.04-gcc-no-optimization-gnu-source'
+        - os: ubuntu-26.04
+          compiler: 'gcc'
+          configure_options: '--enable-code-coverage ac_cv_func_strerror_r=no ac_cv_have_decl_strerror_r=no CPPFLAGS=-DHAVE_MEMORY_TESTS=1'
+          codecov_name: 'ubuntu-26.04-gcc-strerror'
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:

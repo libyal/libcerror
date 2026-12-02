@@ -19,8 +19,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#if !defined( LIBCERROR_INTERNAL_DEFINITIONS_H )
-#define LIBCERROR_INTERNAL_DEFINITIONS_H
+#if !defined( _LIBCERROR_INTERNAL_DEFINITIONS_H )
+#define _LIBCERROR_INTERNAL_DEFINITIONS_H
 
 #include <common.h>
 #include <types.h>
@@ -53,7 +53,7 @@ enum LIBCERROR_ERROR_DOMAINS
 	LIBCERROR_ERROR_DOMAIN_INPUT			= (int) 'i',
 	LIBCERROR_ERROR_DOMAIN_MEMORY			= (int) 'm',
 	LIBCERROR_ERROR_DOMAIN_OUTPUT			= (int) 'o',
-	LIBCERROR_ERROR_DOMAIN_RUNTIME			= (int) 'r',
+	LIBCERROR_ERROR_DOMAIN_RUNTIME			= (int) 'r'
 };
 
 /* The argument error codes
@@ -322,5 +322,5 @@ enum LIBCERROR_RUNTIME_ERROR
 #define LIBCERROR_MESSAGE_INCREMENT_SIZE		64
 #define LIBCERROR_MESSAGE_MAXIMUM_SIZE			4096
 
-#endif /* !defined( LIBCERROR_INTERNAL_DEFINITIONS_H ) */
+#endif /* !defined( _LIBCERROR_INTERNAL_DEFINITIONS_H ) */
 

@@ -79,7 +79,7 @@ void libcerror_error_get_system_format_string(
       size_t format_string_length,
       system_character_t **system_format_string );
 
-#endif /* defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+#endif
 
 LIBCERROR_EXTERN \
 void libcerror_error_set(

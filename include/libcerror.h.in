@@ -114,8 +114,9 @@ int libcerror_error_backtrace_sprint(
  * System error functions
  * ------------------------------------------------------------------------- */
 
-/* Retrieves a descriptive string of the error number
- * Returns the string_length if successful or -1 on error
+/* Sets an error and adds a system specific error string if possible
+ * Creates the error if necessary
+ * The error domain and code are set only the first time and the error message is appended for back tracing
  */
 LIBCERROR_EXTERN \
 void libcerror_system_set_error(

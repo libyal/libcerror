@@ -23,13 +23,9 @@
 #include <file_stream.h>
 #include <memory.h>
 #include <narrow_string.h>
-#include <types.h>
 #include <system_string.h>
+#include <types.h>
 #include <wide_string.h>
-
-#if defined( HAVE_STDLIB_H ) || defined( WINAPI )
-#include <stdlib.h>
-#endif
 
 #if defined( HAVE_STDARG_H ) || defined( WINAPI )
 #include <stdarg.h>
@@ -39,10 +35,22 @@
 #error Missing headers stdarg.h and varargs.h
 #endif
 
+#if defined( HAVE_STDLIB_H ) || defined( WINAPI )
+#include <stdlib.h>
+#endif
+
 #if defined( HAVE_GNU_DL_DLSYM )
+#if !defined( __USE_GNU )
 #define __USE_GNU
+#define CERROR_TEST_DEFINITION_GNU
+#endif
+
 #include <dlfcn.h>
+
+#if defined( CERROR_TEST_DEFINITION_GNU )
 #undef __USE_GNU
+#undef CERROR_TEST_DEFINITION_GNU
+#endif
 #endif
 
 #if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) && !defined( __clang__ ) && !defined( __CYGWIN__ )
@@ -145,6 +153,11 @@ int vsnprintf(
 	{
 		cerror_test_vsnprintf_attempts_before_fail = -1;
 
+		if( ( cerror_test_vsnprintf_fail_return_value >= 0 )
+		 && ( (size_t) cerror_test_vsnprintf_fail_return_value < size ) )
+		{
+			str[ cerror_test_vsnprintf_fail_return_value ] = 'A';
+		}
 		return( cerror_test_vsnprintf_fail_return_value );
 	}
 	else if( cerror_test_vsnprintf_attempts_before_fail > 0 )
@@ -205,15 +218,17 @@ int cerror_test_compare_stream(
 	 result,
 	 0 );
 
-	memory_set(
-	 buffer,
-	 0,
-	 512 );
-
+	if( memory_set(
+	     buffer,
+	     0,
+	     512 ) == NULL )
+	{
+		return( 0 );
+	}
 	read_count = fread(
 	              buffer,
-		      1,
-		      expected_data_size,
+	              1,
+	              expected_data_size,
 	              stream );
 
 	CERROR_TEST_ASSERT_EQUAL_SSIZE(
@@ -278,7 +293,7 @@ int cerror_test_error_initialize(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -296,7 +311,7 @@ int cerror_test_error_initialize(
 	 result,
 	 -1 );
 
-	error = (libcerror_error_t *) 0x12345678;
+	error = (libcerror_error_t *) 0x12345678UL;
 
 	result = libcerror_error_initialize(
 	          &error,
@@ -326,7 +341,7 @@ int cerror_test_error_initialize(
 		cerror_test_malloc_attempts_before_fail = -1;
 
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	else
 	{
@@ -339,6 +354,37 @@ int cerror_test_error_initialize(
 		 "error",
 		 error );
 	}
+#if defined( OPTIMIZATION_DISABLED )
+
+	/* Test libcerror_error_initialize with memset failing
+	 */
+	cerror_test_memset_attempts_before_fail = 0;
+
+	result = libcerror_error_initialize(
+	          &error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_GENERIC );
+
+	if( cerror_test_memset_attempts_before_fail != -1 )
+	{
+		cerror_test_memset_attempts_before_fail = -1;
+
+		libcerror_error_free(
+		 &error );
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		CERROR_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+
 #endif /* defined( HAVE_CERROR_TEST_MEMORY ) */
 
 	return( 1 );
@@ -347,7 +393,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -360,12 +406,99 @@ on_error:
 int cerror_test_error_free(
      void )
 {
+	libcerror_error_t *error         = NULL;
+	system_character_t *error_string = NULL;
+
+	/* Test regular cases
+	 */
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_set(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "Test error." );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test freeing an error with a NULL message entry
+	 */
+	libcerror_error_set(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "Test error." );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	error_string = ( (libcerror_internal_error_t *) error )->messages[ 0 ];
+
+	( (libcerror_internal_error_t *) error )->messages[ 0 ] = NULL;
+
+	memory_free(
+	 error_string );
+
+	error_string = NULL;
+
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( __GNUC__ ) && !defined( LIBCERROR_DLL_IMPORT )
+
+	/* Test freeing an initialized error with NULL messages and sizes arrays
+	 */
+	libcerror_error_initialize(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBCERROR_DLL_IMPORT ) */
+
 	/* Test error cases
 	 */
 	libcerror_error_free(
 	 NULL );
 
 	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
 }
 
 #if defined( __GNUC__ ) && !defined( LIBCERROR_DLL_IMPORT )
@@ -493,7 +626,7 @@ int cerror_test_error_resize(
 	/* Clean up
 	 */
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -505,7 +638,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -529,6 +662,23 @@ int cerror_test_error_get_system_format_string(
 
 	CERROR_TEST_ASSERT_IS_NOT_NULL(
 	 "format_string",
+	 format_string );
+
+	memory_free(
+	 format_string );
+
+	format_string = NULL;
+
+	libcerror_error_get_system_format_string(
+	 "Test error: %s.",
+	 15,
+	 &format_string );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "format_string",
+	 format_string );
+
+	memory_free(
 	 format_string );
 
 	format_string = NULL;
@@ -562,9 +712,54 @@ int cerror_test_error_get_system_format_string(
 	 "format_string",
 	 format_string );
 
+	libcerror_error_get_system_format_string(
+	 "Test error.",
+	 LIBCERROR_MESSAGE_MAXIMUM_SIZE,
+	 &format_string );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "format_string",
+	 format_string );
+
+#if defined( HAVE_CERROR_TEST_MEMORY )
+
+	/* Test libcerror_error_get_system_format_string with realloc failing
+	 */
+	cerror_test_realloc_attempts_before_fail = 0;
+
+	libcerror_error_get_system_format_string(
+	 "Test error.",
+	 12,
+	 &format_string );
+
+	if( cerror_test_realloc_attempts_before_fail != -1 )
+	{
+		cerror_test_realloc_attempts_before_fail = -1;
+
+		if( format_string != NULL )
+		{
+			memory_free(
+			 format_string );
+
+			format_string = NULL;
+		}
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_IS_NULL(
+		 "format_string",
+		 format_string );
+	}
+#endif /* defined( HAVE_CERROR_TEST_MEMORY ) */
+
 	return( 1 );
 
 on_error:
+	if( format_string != NULL )
+	{
+		memory_free(
+		 format_string );
+	}
 	return( 0 );
 }
 
@@ -578,7 +773,12 @@ on_error:
 int cerror_test_error_set(
      void )
 {
+	char long_string[ LIBCERROR_MESSAGE_MAXIMUM_SIZE + 64 ];
+	char sprint_buffer[ LIBCERROR_MESSAGE_MAXIMUM_SIZE + 1 ];
+
 	libcerror_error_t *error = NULL;
+	int print_count          = 0;
+	int result               = 0;
 
 	/* Test libcerror_error_set
 	 */
@@ -593,7 +793,7 @@ int cerror_test_error_set(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -612,7 +812,7 @@ int cerror_test_error_set(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -633,7 +833,7 @@ int cerror_test_error_set(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -672,7 +872,95 @@ int cerror_test_error_set(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libcerror_error_set with formatted message exceeding LIBCERROR_MESSAGE_INCREMENT_SIZE
+	 */
+	if( memory_set(
+	     long_string,
+	     (int) 'A',
+	     100 ) == NULL )
+	{
+		return( 0 );
+	}
+	long_string[ 100 ] = 0;
+
+	libcerror_error_set(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "%s",
+	 long_string );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	print_count = libcerror_error_sprint(
+	               error,
+	               sprint_buffer,
+	               LIBCERROR_MESSAGE_MAXIMUM_SIZE + 1 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 101 );
+
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libcerror_error_set with formatted message exceeding LIBCERROR_MESSAGE_MAXIMUM_SIZE
+	 */
+	if( memory_set(
+	     long_string,
+	     (int) 'B',
+	     LIBCERROR_MESSAGE_MAXIMUM_SIZE + 63 ) == NULL )
+	{
+		return( 0 );
+	}
+	long_string[ LIBCERROR_MESSAGE_MAXIMUM_SIZE + 63 ] = 0;
+
+	libcerror_error_set(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "%s",
+	 long_string );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	print_count = libcerror_error_sprint(
+	               error,
+	               sprint_buffer,
+	               LIBCERROR_MESSAGE_MAXIMUM_SIZE + 1 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 LIBCERROR_MESSAGE_MAXIMUM_SIZE );
+
+	result = narrow_string_compare(
+	          &( sprint_buffer[ LIBCERROR_MESSAGE_MAXIMUM_SIZE - 4 ] ),
+	          "...",
+	          3 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	libcerror_error_free(
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -719,7 +1007,7 @@ int cerror_test_error_set(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	/* Test libcerror_error_set with libcerror_error_resize failing
 	 */
@@ -742,7 +1030,7 @@ int cerror_test_error_set(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	/* Test libcerror_error_set with memory_reallocate before system_string_vsnprintf failing
 	 */
@@ -775,11 +1063,39 @@ int cerror_test_error_set(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
+
+#if defined( OPTIMIZATION_DISABLED )
+
+	/* Test libcerror_error_set with memset failing in libcerror_error_initialize
+	 */
+	cerror_test_memset_attempts_before_fail = 0;
+
+	libcerror_error_set(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "Test error." );
+
+	if( cerror_test_memset_attempts_before_fail != -1 )
+	{
+		cerror_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( OPTIMIZATION_DISABLED ) */
 
 #endif /* defined( HAVE_CERROR_TEST_MEMORY ) */
 
-	/* TODO test libcerror_error_get_system_format_string failing */
+	/* TODO test libcerror_error_get_system_format_string failing
+	 */
 
 #if defined( HAVE_CERROR_TEST_FUNCTION_HOOK )
 
@@ -805,7 +1121,31 @@ int cerror_test_error_set(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
+
+	/* Test libcerror_error_set with vsnprintf returning a non-NUL-terminated string
+	 */
+	cerror_test_vsnprintf_attempts_before_fail = 0;
+	cerror_test_vsnprintf_fail_return_value    = 0;
+
+	libcerror_error_set(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "Test error 3." );
+
+	if( cerror_test_vsnprintf_attempts_before_fail != -1 )
+	{
+		cerror_test_vsnprintf_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
 
 	/* Test libcerror_error_set with vsnprintf returning
 	 * a value larger than LIBCERROR_MESSAGE_MAXIMUM_SIZE
@@ -830,7 +1170,7 @@ int cerror_test_error_set(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
 
@@ -840,7 +1180,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -876,6 +1216,26 @@ int cerror_test_error_matches(
 
 	result = libcerror_error_matches(
 	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_MISSING );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+	          LIBCERROR_RUNTIME_ERROR_GENERIC );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libcerror_error_matches(
+	          error,
 	          LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
 	          LIBCERROR_ARGUMENT_ERROR_GENERIC );
 
@@ -885,7 +1245,7 @@ int cerror_test_error_matches(
 	 0 );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -907,7 +1267,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -961,7 +1321,7 @@ int cerror_test_error_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 expected_print_count )
+	 expected_print_count );
 
 	result = cerror_test_compare_stream(
 	          stream,
@@ -986,7 +1346,7 @@ int cerror_test_error_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 0 )
+	 0 );
 
 	/* Test error cases
 	 */
@@ -997,7 +1357,7 @@ int cerror_test_error_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_fprint(
 	               error,
@@ -1006,7 +1366,7 @@ int cerror_test_error_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	messages = ( (libcerror_internal_error_t *) error )->messages;
 
@@ -1021,7 +1381,7 @@ int cerror_test_error_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 #if defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) && defined( OPTIMIZATION_DISABLED )
 
@@ -1042,14 +1402,14 @@ int cerror_test_error_fprint(
 		CERROR_TEST_ASSERT_EQUAL_INT(
 		 "print_count",
 		 print_count,
-		 -1 )
+		 -1 );
 	}
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) && defined( OPTIMIZATION_DISABLED ) */
 
 	/* Clean up
 	 */
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -1079,7 +1439,7 @@ int cerror_test_error_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	memory_free(
 	 error );
@@ -1099,7 +1459,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	if( stream != NULL )
 	{
@@ -1166,7 +1526,7 @@ int cerror_test_error_backtrace_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 expected_print_count )
+	 expected_print_count );
 
 	result = cerror_test_compare_stream(
 	          stream,
@@ -1196,7 +1556,7 @@ int cerror_test_error_backtrace_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 expected_print_count )
+	 expected_print_count );
 
 	/* Test error cases
 	 */
@@ -1207,7 +1567,7 @@ int cerror_test_error_backtrace_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_backtrace_fprint(
 	               error,
@@ -1216,7 +1576,7 @@ int cerror_test_error_backtrace_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	messages = ( (libcerror_internal_error_t *) error )->messages;
 
@@ -1231,7 +1591,7 @@ int cerror_test_error_backtrace_fprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 #if defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) && defined( OPTIMIZATION_DISABLED )
 
@@ -1252,14 +1612,14 @@ int cerror_test_error_backtrace_fprint(
 		CERROR_TEST_ASSERT_EQUAL_INT(
 		 "print_count",
 		 print_count,
-		 -1 )
+		 -1 );
 	}
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) && defined( OPTIMIZATION_DISABLED ) */
 
 	/* Clean up
 	 */
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -1276,7 +1636,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	if( stream != NULL )
 	{
@@ -1321,7 +1681,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 12 )
+	 12 );
 
 	result = narrow_string_compare(
 	          string,
@@ -1347,7 +1707,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 0 )
+	 0 );
 
 	libcerror_system_set_error(
 	 &error,
@@ -1368,7 +1728,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_GREATER_THAN_INT(
 	 "print_count",
 	 print_count,
-	 24 )
+	 24 );
 
 	/* Note that the rest of the error message is system dependent.
 	 */
@@ -1392,7 +1752,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	messages = ( (libcerror_internal_error_t *) error )->messages;
 
@@ -1408,7 +1768,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	sizes = ( (libcerror_internal_error_t *) error )->sizes;
 
@@ -1424,7 +1784,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_sprint(
 	               error,
@@ -1434,7 +1794,17 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
+
+	print_count = libcerror_error_sprint(
+	               error,
+	               string,
+	               (size_t) INT_MAX + 1 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 -1 );
 
 	print_count = libcerror_error_sprint(
 	               error,
@@ -1444,7 +1814,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_sprint(
 	               error,
@@ -1454,7 +1824,7 @@ int cerror_test_error_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 #if defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY )
 
@@ -1476,17 +1846,17 @@ int cerror_test_error_sprint(
 		CERROR_TEST_ASSERT_EQUAL_INT(
 		 "print_count",
 		 print_count,
-		 -1 )
+		 -1 );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 #endif /* defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY ) */
 
 	/* Clean up
 	 */
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -1498,7 +1868,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -1557,7 +1927,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 expected_print_count )
+	 expected_print_count );
 
 	result = narrow_string_compare(
 	          string,
@@ -1586,7 +1956,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 expected_print_count )
+	 expected_print_count );
 
 	result = narrow_string_compare(
 	          string,
@@ -1608,7 +1978,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_backtrace_sprint(
 	               error,
@@ -1618,7 +1988,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_backtrace_sprint(
 	               error,
@@ -1628,7 +1998,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	messages = ( (libcerror_internal_error_t *) error )->messages;
 
@@ -1644,7 +2014,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	sizes = ( (libcerror_internal_error_t *) error )->sizes;
 
@@ -1660,7 +2030,17 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
+
+	print_count = libcerror_error_backtrace_sprint(
+	               error,
+	               string,
+	               (size_t) INT_MAX + 1 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 -1 );
 
 	print_count = libcerror_error_backtrace_sprint(
 	               error,
@@ -1670,7 +2050,7 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
 
 	print_count = libcerror_error_backtrace_sprint(
 	               error,
@@ -1680,7 +2060,27 @@ int cerror_test_error_backtrace_sprint(
 	CERROR_TEST_ASSERT_EQUAL_INT(
 	 "print_count",
 	 print_count,
-	 -1 )
+	 -1 );
+
+	print_count = libcerror_error_backtrace_sprint(
+	               error,
+	               string,
+	               15 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 -1 );
+
+	print_count = libcerror_error_backtrace_sprint(
+	               error,
+	               string,
+	               20 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 -1 );
 
 #if defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY )
 
@@ -1702,17 +2102,17 @@ int cerror_test_error_backtrace_sprint(
 		CERROR_TEST_ASSERT_EQUAL_INT(
 		 "print_count",
 		 print_count,
-		 -1 )
+		 -1 );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 #endif /* defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY ) */
 
 	/* Clean up
 	 */
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -1724,7 +2124,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -1750,7 +2150,7 @@ int main(
 	 "libcerror_error_initialize",
 	 cerror_test_error_initialize );
 
-#endif /* defined( __GNUC__ ) && !defined( LIBCERROR_DLL_IMPORT ) */
+#endif
 
 	CERROR_TEST_RUN(
 	 "libcerror_error_free",
@@ -1768,7 +2168,7 @@ int main(
 	 "libcerror_error_get_system_format_string",
 	 cerror_test_error_get_system_format_string );
 
-#endif /* defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+#endif
 
 #endif /* defined( __GNUC__ ) && !defined( LIBCERROR_DLL_IMPORT ) */
 

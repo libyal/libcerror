@@ -25,8 +25,6 @@
 #include <common.h>
 #include <types.h>
 
-#include <stdio.h>
-
 #include "libcerror_extern.h"
 #include "libcerror_types.h"
 

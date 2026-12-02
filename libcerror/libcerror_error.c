@@ -34,13 +34,12 @@
 #error Missing headers stdarg.h and varargs.h
 #endif
 
-#include <errno.h>
-
 #include "libcerror_definitions.h"
 #include "libcerror_error.h"
 #include "libcerror_types.h"
 
 /* Creates an error
+ * Make sure the value error is referencing, is set to NULL
  * Returns 1 if successful or -1 on error
  */
 int libcerror_error_initialize(
@@ -65,11 +64,18 @@ int libcerror_error_initialize(
 	{
 		return( -1 );
 	}
-	internal_error->domain             = error_domain;
-	internal_error->code               = error_code;
-	internal_error->number_of_messages = 0;
-	internal_error->messages           = NULL;
-	internal_error->sizes              = NULL;
+	if( memory_set(
+	     internal_error,
+	     0,
+	     sizeof( libcerror_internal_error_t ) ) == NULL )
+	{
+		memory_free(
+		 internal_error );
+
+		return( -1 );
+	}
+	internal_error->domain = error_domain;
+	internal_error->code   = error_code;
 
 	*error = (libcerror_error_t *) internal_error;
 
@@ -231,7 +237,8 @@ void libcerror_error_get_system_format_string(
 		               format_string_length,
 		               L"%s",
 		               format_string );
-#endif
+#endif /* defined( __BORLANDC__ ) || defined( _MSC_VER ) */
+
 		if( print_count <= -1 )
 		{
 			next_format_string_length += LIBCERROR_MESSAGE_INCREMENT_SIZE;
@@ -244,7 +251,8 @@ void libcerror_error_get_system_format_string(
 		}
 		if( next_format_string_length >= LIBCERROR_MESSAGE_MAXIMUM_SIZE )
 		{
-/* TODO handle similar to error string */
+			/* TODO handle similar to error string
+			 */
 			memory_free(
 			 *system_format_string );
 
@@ -272,7 +280,7 @@ void libcerror_error_get_system_format_string(
 
 			if( ( *system_format_string )[ string_index ] == (system_character_t) 's' )
 			{
-				 ( *system_format_string )[ string_index ] = (system_character_t) 'S';
+				( *system_format_string )[ string_index ] = (system_character_t) 'S';
 			}
 		}
 		string_index++;
@@ -284,19 +292,19 @@ void libcerror_error_get_system_format_string(
 
 #if defined( HAVE_STDARG_H ) || defined( WINAPI )
 #define VARARGS( function, error, error_domain, error_code, type, argument ) \
-        function( error, error_domain, error_code, type argument, ... )
+	function( error, error_domain, error_code, type argument, ... )
 #define VASTART( argument_list, type, name ) \
-        va_start( argument_list, name )
+	va_start( argument_list, name )
 #define VAEND( argument_list ) \
-        va_end( argument_list )
+	va_end( argument_list )
 
 #elif defined( HAVE_VARARGS_H )
 #define VARARGS( function, error, error_domain, error_code, type, argument ) \
-        function( error, error_domain, error_code, va_alist ) va_dcl
+	function( error, error_domain, error_code, va_alist ) va_dcl
 #define VASTART( argument_list, type, name ) \
-        { type name; va_start( argument_list ); name = va_arg( argument_list, type )
+	{ type name; va_start( argument_list ); name = va_arg( argument_list, type )
 #define VAEND( argument_list ) \
-        va_end( argument_list ); }
+	va_end( argument_list ); }
 
 #endif /* defined( HAVE_STDARG_H ) || defined( WINAPI ) */
 
@@ -348,7 +356,8 @@ void VARARGS(
 	}
 #else
 	system_format_string = (system_character_t *) format_string;
-#endif
+#endif /* defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
 	if( *error == NULL )
 	{
 		if( libcerror_error_initialize(
@@ -785,7 +794,7 @@ int libcerror_error_backtrace_sprint(
 			{
 				return( -1 );
 			}
-#endif /*defined( _MSC_VER ) */
+#endif /* defined( _MSC_VER ) */
 
 			string_index += print_count;
 

@@ -22,8 +22,8 @@
 #include <common.h>
 #include <memory.h>
 #include <narrow_string.h>
-#include <types.h>
 #include <system_string.h>
+#include <types.h>
 #include <wide_string.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -31,9 +31,17 @@
 #endif
 
 #if defined( HAVE_GNU_DL_DLSYM )
+#if !defined( __USE_GNU )
 #define __USE_GNU
+#define CERROR_TEST_DEFINITION_GNU
+#endif
+
 #include <dlfcn.h>
+
+#if defined( CERROR_TEST_DEFINITION_GNU )
 #undef __USE_GNU
+#undef CERROR_TEST_DEFINITION_GNU
+#endif
 #endif
 
 #if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) && !defined( __clang__ ) && !defined( __CYGWIN__ )
@@ -82,6 +90,11 @@ int vsnprintf(
 	{
 		cerror_test_vsnprintf_attempts_before_fail = -1;
 
+		if( ( cerror_test_vsnprintf_fail_return_value >= 0 )
+		 && ( (size_t) cerror_test_vsnprintf_fail_return_value < size ) )
+		{
+			str[ cerror_test_vsnprintf_fail_return_value ] = 'A';
+		}
 		return( cerror_test_vsnprintf_fail_return_value );
 	}
 	else if( cerror_test_vsnprintf_attempts_before_fail > 0 )
@@ -114,7 +127,8 @@ static char *(*cerror_test_real_strerror)(int)                   = NULL;
 
 int cerror_test_strerror_attempts_before_fail                    = -1;
 
-#endif
+#endif /* defined( HAVE_STRERROR_R ) */
+
 #endif /* !defined( WINAPI ) */
 
 #if !defined( WINAPI )
@@ -225,7 +239,7 @@ char *strerror(
 	}
 	if( cerror_test_strerror_attempts_before_fail == 0 )
 	{
-		cerror_test_strerrorttempts_before_fail = -1;
+		cerror_test_strerror_attempts_before_fail = -1;
 
 		return( NULL );
 	}
@@ -240,6 +254,7 @@ char *strerror(
 }
 
 #endif /* defined( HAVE_STRERROR_R ) */
+
 #endif /* !defined( WINAPI ) */
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
@@ -371,16 +386,52 @@ int cerror_test_system_copy_string_from_error_number(
 	          128,
 	          22 );
 
-	CERROR_TEST_ASSERT_NOT_EQUAL_INT(
+	CERROR_TEST_ASSERT_GREATER_THAN_INT(
 	 "result",
 	 result,
-	 -1 );
+	 0 );
+
+#if !defined( WINAPI ) && defined( HAVE_STRERROR_R ) && defined( STRERROR_R_CHAR_P )
+
+	/* Test unknown error number where GNU strerror_r writes directly into string
+	 */
+	result = libcerror_system_copy_string_from_error_number(
+	          string,
+	          128,
+	          99999 );
+
+	CERROR_TEST_ASSERT_GREATER_THAN_INT(
+	 "result",
+	 result,
+	 0 );
+
+#endif
 
 	/* Test error cases
 	 */
 	result = libcerror_system_copy_string_from_error_number(
 	          NULL,
 	          128,
+	          22 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	result = libcerror_system_copy_string_from_error_number(
+	          string,
+	          0,
+	          22 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	result = libcerror_system_copy_string_from_error_number(
+	          string,
+	          1,
 	          22 );
 
 	CERROR_TEST_ASSERT_EQUAL_INT(
@@ -400,7 +451,8 @@ int cerror_test_system_copy_string_from_error_number(
 
 #if defined( WINAPI )
 
-/* TODO test FormatMessage failing */
+	/* TODO test FormatMessage failing
+	 */
 
 #elif defined( HAVE_STRERROR_R )
 
@@ -429,6 +481,31 @@ int cerror_test_system_copy_string_from_error_number(
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
 
+#if defined( STRERROR_R_CHAR_P ) && defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY )
+
+	/* Test libcerror_system_copy_string_from_error_number with system_string_copy failing
+	 */
+	cerror_test_memcpy_attempts_before_fail = 0;
+
+	result = libcerror_system_copy_string_from_error_number(
+	          string,
+	          128,
+	          22 );
+
+	if( cerror_test_memcpy_attempts_before_fail != -1 )
+	{
+		cerror_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+	}
+
+#endif /* defined( STRERROR_R_CHAR_P ) && defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY ) */
+
 #elif defined( HAVE_STRERROR )
 
 #if defined( HAVE_CERROR_TEST_FUNCTION_HOOK )
@@ -456,6 +533,31 @@ int cerror_test_system_copy_string_from_error_number(
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
 
+#if defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY )
+
+	/* Test libcerror_system_copy_string_from_error_number with system_string_copy failing
+	 */
+	cerror_test_memcpy_attempts_before_fail = 0;
+
+	result = libcerror_system_copy_string_from_error_number(
+	          string,
+	          128,
+	          22 );
+
+	if( cerror_test_memcpy_attempts_before_fail != -1 )
+	{
+		cerror_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+	}
+
+#endif /* defined( HAVE_CERROR_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY ) */
+
 #endif /* defined( WINAPI ) */
 
 	return( 1 );
@@ -472,9 +574,14 @@ on_error:
 int cerror_test_system_set_error(
      void )
 {
+	char long_string[ LIBCERROR_MESSAGE_MAXIMUM_SIZE + 64 ];
+	char sprint_buffer[ LIBCERROR_MESSAGE_MAXIMUM_SIZE + 1 ];
+
 	libcerror_error_t *error         = NULL;
 	system_character_t *error_string = NULL;
 	uint32_t error_code              = 0;
+	int print_count                  = 0;
+	int result                       = 0;
 
 	/* Test regular cases
 	 */
@@ -490,7 +597,127 @@ int cerror_test_system_set_error(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libcerror_system_set_error without a trailing period
+	 */
+	libcerror_system_set_error(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 error_code,
+	 "Test system error" );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	print_count = libcerror_error_sprint(
+	               error,
+	               sprint_buffer,
+	               LIBCERROR_MESSAGE_MAXIMUM_SIZE + 1 );
+
+	CERROR_TEST_ASSERT_GREATER_THAN_INT(
+	 "print_count",
+	 print_count,
+	 30 );
+
+	result = narrow_string_compare(
+	          sprint_buffer,
+	          "Test system error with error: ",
+	          30 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libcerror_system_set_error with formatted message exceeding LIBCERROR_MESSAGE_INCREMENT_SIZE
+	 */
+	if( memory_set(
+	     long_string,
+	     (int) 'A',
+	     100 ) == NULL )
+	{
+		return( 0 );
+	}
+	long_string[ 100 ] = 0;
+
+	libcerror_system_set_error(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 error_code,
+	 "%s.",
+	 long_string );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	CERROR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test libcerror_system_set_error with formatted message exceeding LIBCERROR_MESSAGE_MAXIMUM_SIZE
+	 */
+	if( memory_set(
+	     long_string,
+	     (int) 'B',
+	     LIBCERROR_MESSAGE_MAXIMUM_SIZE + 63 ) == NULL )
+	{
+		return( 0 );
+	}
+	long_string[ LIBCERROR_MESSAGE_MAXIMUM_SIZE + 63 ] = 0;
+
+	libcerror_system_set_error(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 error_code,
+	 "%s",
+	 long_string );
+
+	CERROR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	print_count = libcerror_error_sprint(
+	               error,
+	               sprint_buffer,
+	               LIBCERROR_MESSAGE_MAXIMUM_SIZE + 1 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "print_count",
+	 print_count,
+	 LIBCERROR_MESSAGE_MAXIMUM_SIZE );
+
+	result = narrow_string_compare(
+	          &( sprint_buffer[ LIBCERROR_MESSAGE_MAXIMUM_SIZE - 4 ] ),
+	          "...",
+	          3 );
+
+	CERROR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	libcerror_error_free(
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -510,7 +737,7 @@ int cerror_test_system_set_error(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -552,7 +779,7 @@ int cerror_test_system_set_error(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -592,7 +819,7 @@ int cerror_test_system_set_error(
 	 error );
 
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	CERROR_TEST_ASSERT_IS_NULL(
 	 "error",
@@ -620,9 +847,10 @@ int cerror_test_system_set_error(
 
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
 
-	/* TODO test libcerror_system_set_error with libcerror_error_get_system_format_string failing */
+	/* TODO test libcerror_system_set_error with libcerror_error_get_system_format_string failing
+	 */
 
-#endif /* defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+#endif
 
 #if defined( HAVE_CERROR_TEST_MEMORY )
 
@@ -669,7 +897,7 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	/* Test libcerror_system_set_error with memory_reallocate before system_string_vsnprintf failing
 	 */
@@ -693,7 +921,7 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 	/* Test libcerror_system_set_error with memory_reallocate before system_string_copy failing
 	 */
@@ -717,13 +945,69 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
+
+#if defined( OPTIMIZATION_DISABLED )
+
+	/* Test libcerror_system_set_error with memset failing in libcerror_error_initialize
+	 */
+	cerror_test_memset_attempts_before_fail = 0;
+
+	libcerror_system_set_error(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 error_code,
+	 "Test error." );
+
+	if( cerror_test_memset_attempts_before_fail != -1 )
+	{
+		cerror_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY )
+
+	/* Test libcerror_system_set_error with system_string_copy failing
+	 */
+	cerror_test_memcpy_attempts_before_fail = 0;
+
+	libcerror_system_set_error(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 error_code,
+	 "Test error 3." );
+
+	if( cerror_test_memcpy_attempts_before_fail != -1 )
+	{
+		cerror_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( OPTIMIZATION_DISABLED ) && defined( HAVE_NO_BUILTIN_MEMCPY ) */
 
 #endif /* defined( HAVE_CERROR_TEST_MEMORY ) */
 
 #if defined( HAVE_CERROR_TEST_FUNCTION_HOOK )
 
-	/* Test libcerror_error_set with vsnprintf returning -1
+	/* Test libcerror_system_set_error with vsnprintf returning -1
 	 */
 	cerror_test_vsnprintf_attempts_before_fail = 0;
 	cerror_test_vsnprintf_fail_return_value    = -1;
@@ -746,13 +1030,12 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
-	/* Test libcerror_error_set with vsnprintf returning
-	 * a value larger than LIBCERROR_MESSAGE_MAXIMUM_SIZE
+	/* Test libcerror_system_set_error with vsnprintf returning a non-NUL-terminated string
 	 */
 	cerror_test_vsnprintf_attempts_before_fail = 0;
-	cerror_test_vsnprintf_fail_return_value    = 2 * LIBCERROR_MESSAGE_MAXIMUM_SIZE;
+	cerror_test_vsnprintf_fail_return_value    = 0;
 
 	libcerror_system_set_error(
 	 &error,
@@ -772,15 +1055,40 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
-	/* TODO test system_string_copy failing */
+	/* Test libcerror_system_set_error with vsnprintf returning
+	 * a value larger than LIBCERROR_MESSAGE_MAXIMUM_SIZE
+	 */
+	cerror_test_vsnprintf_attempts_before_fail = 0;
+	cerror_test_vsnprintf_fail_return_value    = 2 * LIBCERROR_MESSAGE_MAXIMUM_SIZE;
+
+	libcerror_system_set_error(
+	 &error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 error_code,
+	 "Test error 6." );
+
+	if( cerror_test_vsnprintf_attempts_before_fail != -1 )
+	{
+		cerror_test_vsnprintf_attempts_before_fail = -1;
+	}
+	else
+	{
+		CERROR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
 
 #if defined( WINAPI )
 
-	/* TODO test libcerror_error_set with FormatMessage failing in libcerror_system_copy_string_from_error_number */
+	/* TODO test libcerror_error_set with FormatMessage failing in libcerror_system_copy_string_from_error_number
+	 */
 
 #elif defined( HAVE_STRERROR_R )
 
@@ -808,7 +1116,7 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
 
@@ -838,7 +1146,7 @@ int cerror_test_system_set_error(
 		 error );
 	}
 	libcerror_error_free(
-	  &error );
+	 &error );
 
 #endif /* defined( HAVE_CERROR_TEST_FUNCTION_HOOK ) */
 
@@ -850,7 +1158,7 @@ on_error:
 	if( error != NULL )
 	{
 		libcerror_error_free(
-		  &error );
+		 &error );
 	}
 	return( 0 );
 }
@@ -888,7 +1196,7 @@ int main(
 	 "libcerror_system_copy_string_from_error_number",
 	 cerror_test_system_copy_string_from_error_number );
 
-#endif /* defined( __GNUC__ ) && !defined( LIBCERROR_DLL_IMPORT ) */
+#endif
 
 	CERROR_TEST_RUN(
 	 "libcerror_system_set_error",
