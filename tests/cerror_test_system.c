@@ -136,7 +136,7 @@ int cerror_test_strerror_attempts_before_fail                    = -1;
 
 #if defined( STRERROR_R_CHAR_P )
 /* Custom strerror_r (GNU implementation) for testing error cases
- * Returns a pointer to the error string if successfull or NULL on error
+ * Returns a pointer to the error string if successful or NULL on error
  */
 char *strerror_r(
        int errnum,
@@ -175,7 +175,7 @@ char *strerror_r(
 }
 #else
 /* Custom strerror_r (XSI implementation) for testing error cases
- * Returns 0 if successfull, or -1 or a positive integer on error
+ * Returns 0 if successful, or -1 or a positive integer on error
  */
 int strerror_r(
      int errnum,
@@ -219,7 +219,7 @@ int strerror_r(
 #elif defined( HAVE_STRERROR )
 
 /* Custom strerror for testing error cases
- * Returns a pointer to the error string if successfull or NULL on error
+ * Returns a pointer to the error string if successful or NULL on error
  */
 char *strerror(
        int errnum )
